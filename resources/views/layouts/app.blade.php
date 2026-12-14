@@ -12,15 +12,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'المراسلات' }} — {{ \App\Models\Setting::get('system_name') }} · {{ \App\Models\Setting::get('university_name_ar') }}</title>
+    @if ($fav = \App\Models\Setting::logoUrl()) <link rel="icon" type="image/png" href="{{ $fav }}"> @endif
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-slate-100 font-sans text-slate-800 antialiased">
 <div class="flex min-h-screen">
     {{-- الشريط الجانبي --}}
     <aside class="hidden w-64 shrink-0 flex-col bg-brand-800 text-brand-50 md:flex">
-        <div class="border-b border-white/10 px-5 py-5">
-            <div class="text-lg font-bold">{{ \App\Models\Setting::get('university_name_ar') }}</div>
-            <div class="text-xs text-brand-100/80">{{ \App\Models\Setting::get('system_name') }}</div>
+        <div class="flex items-center gap-3 border-b border-white/10 px-5 py-5">
+            @if ($logoUrl = \App\Models\Setting::logoUrl())
+                <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white p-1"><img src="{{ $logoUrl }}" alt="" class="max-h-full"></span>
+            @endif
+            <div>
+                <div class="text-lg font-bold">{{ \App\Models\Setting::get('university_name_ar') }}</div>
+                <div class="text-xs text-brand-100/80">{{ \App\Models\Setting::get('system_name') }}</div>
+            </div>
         </div>
 
         <div class="px-4 pt-4">
@@ -85,6 +91,7 @@
                 <div class="space-y-1 rounded-md bg-white/5 p-2">
                     <div class="text-[11px] text-brand-100/70">الإدارة</div>
                     @foreach ([
+                        ['units.manage', 'admin.units', '🌳 شجرة الجهات'],
                         ['assignments.manage', 'admin.assignments', '🏛 التكليفات والتنقلات'],
                         ['users.manage', 'admin.users', '👥 المستخدمون'],
                         ['roles.manage', 'admin.roles', '🔐 الأدوار والصلاحيات'],

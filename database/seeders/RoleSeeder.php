@@ -15,7 +15,7 @@ class RoleSeeder extends Seeder
     {
         $roles = [
             ['it_admin', 'مسؤول تقانة المعلومات', 'إدارة الإعدادات والمستخدمين والأدوار والتكليفات والنماذج وبيانات التدريب',
-                [P::SettingsManage, P::UsersManage, P::RolesManage, P::AssignmentsManage, P::TemplatesManage, P::TrainingManage]],
+                [P::SettingsManage, P::UsersManage, P::RolesManage, P::AssignmentsManage, P::UnitsManage, P::TemplatesManage, P::TrainingManage]],
             ['assignments_officer', 'مسؤول التكليفات (الموارد البشرية)', 'تسجيل قرارات النقل والتكليف والإنابة وتقارير التسليم',
                 [P::AssignmentsManage, P::UsersManage]],
             ['templates_editor', 'محرر النماذج', 'إضافة نماذج الخطابات وتعديلها',

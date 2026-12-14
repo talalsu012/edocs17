@@ -60,7 +60,8 @@
             <div>
                 <label class="label">النص</label>
                 <textarea wire:model="body" rows="14" class="input leading-7"></textarea>
-                <p class="mt-1 text-xs text-slate-500">ما بين [ ] حقول من النموذج تحتاج إلى تعبئة.</p>
+                <p class="mt-1 text-xs text-slate-500">ما بين [ ] حقول من النموذج تحتاج إلى تعبئة. المخاطَب والتحية والموضوع والختام تُضاف تلقائيًا في الطباعة.
+                    للجدول اكتب الأعمدة مفصولة بـ | في كل سطر، مثل: <span dir="rtl" class="font-mono">| # | الكلية | رقم الحساب |</span></p>
                 @error('body') <p class="error">{{ $message }}</p> @enderror
             </div>
 

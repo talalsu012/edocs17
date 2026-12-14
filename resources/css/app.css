@@ -42,6 +42,26 @@
     @apply mt-1 text-xs text-red-600;
 }
 
+.letter-body p {
+    margin: 0 0 0.6em;
+}
+.letter-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.5em 0 1em;
+    font-size: 0.9em;
+}
+.letter-table th,
+.letter-table td {
+    border: 1px solid var(--color-slate-300);
+    padding: 4px 10px;
+    text-align: right;
+}
+.letter-table th {
+    background: var(--color-slate-50);
+    font-weight: 600;
+}
+
 [x-cloak] {
     display: none !important;
 }

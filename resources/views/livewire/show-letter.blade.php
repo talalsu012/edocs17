@@ -32,7 +32,7 @@
                     <h1 class="text-xl font-bold text-slate-800">{{ $letter->subject }}</h1>
                 </div>
                 <div class="text-left text-sm text-slate-600">
-                    <div>الرقم: <span class="font-mono" dir="ltr">{{ $letter->outgoing_no }}</span></div>
+                    <div>الرقم: <span dir="rtl" style="unicode-bidi:isolate">{{ $letter->outgoing_no }}</span></div>
                     <div>التاريخ: {{ $letter->sent_at?->format('Y/m/d') }}</div>
                     @if ($letter->due_date)
                         <div @class(['font-semibold text-red-600' => $letter->isOverdue()])>موعد الرد: {{ $letter->due_date->format('Y/m/d') }}</div>
@@ -51,7 +51,7 @@
                 @endif
             </dl>
 
-            <div class="whitespace-pre-line leading-8 text-slate-800">{{ $letter->body }}</div>
+            <div class="letter-body leading-8 text-slate-800">{{ \App\Support\LetterBody::render($letter->body) }}</div>
 
             @if ($letter->attachments->isNotEmpty())
                 @php
@@ -196,7 +196,7 @@
                     @include('partials.recipient-status', ['status' => $row->status])
                 </div>
                 @if ($row->incoming_no)
-                    <div class="text-sm text-slate-600">رقم الوارد: <span class="font-mono" dir="ltr">{{ $row->incoming_no }}</span></div>
+                    <div class="text-sm text-slate-600">رقم الوارد: <span dir="rtl" style="unicode-bidi:isolate">{{ $row->incoming_no }}</span></div>
                 @endif
                 @if ($row->role === \App\Enums\RecipientRole::Cc)
                     <div class="text-xs text-slate-500">وصلتكم نسخة للعلم.</div>
@@ -274,7 +274,7 @@
                             <div class="text-xs text-slate-500">
                                 {{ $r->role->label() }}
                                 @if ($r->received_at) · استلم {{ $r->received_at->format('Y/m/d') }} @endif
-                                @if ($r->incoming_no) · <span dir="ltr">{{ $r->incoming_no }}</span> @endif
+                                @if ($r->incoming_no) · <span dir="rtl" style="unicode-bidi:isolate">{{ $r->incoming_no }}</span> @endif
                             </div>
                         </div>
                         @include('partials.recipient-status', ['status' => $r->status])

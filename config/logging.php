@@ -70,6 +70,7 @@ return [
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'max_files' => env('LOG_DAILY_DAYS', 14),
+            'permission' => 0664, // يكتب فيه خادم الويب والمجدول معًا
             'replace_placeholders' => true,
         ],
 

@@ -32,13 +32,12 @@ class MangDirectory
     {
         $stats = ['created' => 0, 'updated' => 0, 'skipped' => 0];
 
-        $facultiesParent = Unit::where('code', config('edocs.mang.faculties_parent_unit'))->first();
-        $orphansParent = Unit::where('code', config('edocs.mang.orphan_departments_parent_unit'))->first()
-            ?? Unit::roots()->first();
-
-        if (! $facultiesParent || ! $orphansParent) {
-            throw new \RuntimeException('لم يتم العثور على الجهة الأم للكليات أو الأقسام؛ راجع config/edocs.php');
-        }
+        // الهيكل الرسمي من mang: الكليات/الإدارات في المستوى الأول تحت الجذر (أو الجهة المحددة في الإعداد)،
+        // والأقسام تحت كلياتها. ما ينقله مدير النظام يدويًا لا يُعاد ترتيبه (parent_locked).
+        $root = Unit::roots()->orderBy('id')->first()
+            ?? throw new \RuntimeException('لا توجد جهة جذر (الجامعة). شغّل php artisan db:seed أولًا.');
+        $facultiesParent = Unit::where('code', config('edocs.mang.faculties_parent_unit'))->first() ?? $root;
+        $orphansParent = Unit::where('code', config('edocs.mang.orphan_departments_parent_unit'))->first() ?? $root;
 
         foreach (Setting::group('faculty')->active()->orderBy('sort_order')->get() as $i => $f) {
             $this->upsertUnit(self::FACULTY, $f, $facultiesParent, UnitType::College, 'ك', $i, $dryRun, $stats);
@@ -63,14 +62,16 @@ class MangDirectory
         }
 
         if (! $unit) {
+            $guessed = Unit::guessType((string) $s->name_ar, $type);
             Unit::create([
                 'name' => $s->name_ar,
+                'name_en' => $s->name_en ?: null,
                 'code' => $this->uniqueCode($prefix.' '.$s->code),
-                'type' => $type,
+                'type' => $guessed,
                 'mang_group' => $group,
                 'mang_code' => (string) $s->code,
                 'parent_id' => $parent->id,
-                'head_title' => $type === UnitType::College ? 'العميد' : 'رئيس القسم',
+                'head_title' => Unit::defaultHeadTitle($guessed),
                 'sort_order' => $order,
             ]);
             $stats['created']++;
@@ -78,7 +79,10 @@ class MangDirectory
             return;
         }
 
-        $unit->fill(['name' => $s->name_ar, 'parent_id' => $parent->id]);
+        $unit->fill(['name' => $s->name_ar, 'name_en' => $s->name_en ?: $unit->name_en]);
+        if (! $unit->parent_locked) {
+            $unit->parent_id = $parent->id;
+        }
         if ($unit->isDirty()) {
             $unit->save();
             $stats['updated']++;

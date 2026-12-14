@@ -45,7 +45,7 @@
             </tr>
             @foreach ($report['overdue_list'] as $r)
                 <tr>
-                    <td class="border border-slate-300 p-2" dir="ltr">{{ $r->letter->outgoing_no }}</td>
+                    <td class="border border-slate-300 p-2" dir="rtl" style="unicode-bidi:isolate">{{ $r->letter->outgoing_no }}</td>
                     <td class="border border-slate-300 p-2">{{ $r->letter->subject }}</td>
                     <td class="border border-slate-300 p-2">{{ $r->letter->senderUnit?->name ?? $r->letter->originUnit?->name }}</td>
                     <td class="border border-slate-300 p-2">{{ $r->letter->due_date?->format('Y/m/d') }}</td>

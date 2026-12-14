@@ -3,6 +3,7 @@
 namespace App\Models\Mang;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
@@ -41,7 +42,7 @@ abstract class ReadOnlyMangModel extends Model
 
         if ($ok === null) {
             try {
-                (new static)->getConnection()->getPdo();
+                DB::connection(config('edocs.mang.connection', 'mang'))->getPdo();
                 $ok = true;
             } catch (\Throwable) {
                 $ok = false;

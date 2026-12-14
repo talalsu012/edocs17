@@ -67,9 +67,32 @@
                         <input type="text" wire:model="letterhead_website" class="input" dir="ltr">
                     </div>
                 </div>
-                <label class="flex items-center gap-2 text-sm">
-                    <input type="checkbox" wire:model="show_hijri" class="rounded border-slate-300"> إظهار التاريخ الهجري في الطباعة
-                </label>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label class="label">سطر الدولة (عربي)</label>
+                        <input type="text" wire:model="letterhead_country_ar" class="input">
+                    </div>
+                    <div>
+                        <label class="label">سطر الدولة (إنجليزي)</label>
+                        <input type="text" wire:model="letterhead_country_en" class="input" dir="ltr">
+                    </div>
+                    <div>
+                        <label class="label">التحية</label>
+                        <input type="text" wire:model="letter_greeting" class="input">
+                    </div>
+                    <div>
+                        <label class="label">عبارة الختام</label>
+                        <input type="text" wire:model="letter_closing" class="input">
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-6">
+                    <label class="flex items-center gap-2 text-sm">
+                        <input type="checkbox" wire:model="show_basmala" class="rounded border-slate-300"> «بسم الله الرحمن الرحيم» أعلى الخطاب
+                    </label>
+                    <label class="flex items-center gap-2 text-sm">
+                        <input type="checkbox" wire:model="show_hijri" class="rounded border-slate-300"> إظهار التاريخ الهجري في الطباعة
+                    </label>
+                </div>
             </div>
 
             <div class="card space-y-4 p-5">
@@ -95,7 +118,26 @@
                         @error('allowed_extensions') <p class="error">{{ $message }}</p> @enderror
                     </div>
                 </div>
-                <p class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">تغيير البادئة يؤثر على الخطابات الجديدة فقط؛ أرقام الخطابات المرسلة سابقًا لا تتغير.</p>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label class="label">صيغة رقم الصادر</label>
+                        <input type="text" wire:model.live.debounce.400ms="number_pattern_out" class="input" dir="ltr">
+                        <p class="mt-1 text-xs text-slate-500">مثال: <span dir="ltr">{{ $this->preview($number_pattern_out) }}</span></p>
+                        @error('number_pattern_out') <p class="error">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label class="label">صيغة رقم الوارد</label>
+                        <input type="text" wire:model.live.debounce.400ms="number_pattern_in" class="input" dir="ltr">
+                        <p class="mt-1 text-xs text-slate-500">مثال: <span dir="ltr">{{ $this->preview($number_pattern_in) }}</span></p>
+                        @error('number_pattern_in') <p class="error">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                    <span>الرموز: <code dir="ltr">{prefix} {unit} {year} {month} {seq} {seq4}</code></span>
+                    <button type="button" wire:click="usePattern('default')" class="rounded border border-slate-300 px-2 py-0.5 hover:bg-slate-50">الافتراضية</button>
+                    <button type="button" wire:click="usePattern('month')" class="rounded border border-slate-300 px-2 py-0.5 hover:bg-slate-50">بالشهر (أ ش ع/10/2026/4)</button>
+                </div>
+                <p class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">تغيير البادئة أو الصيغة يؤثر على الخطابات الجديدة فقط؛ أرقام الخطابات المرسلة سابقًا لا تتغير. التسلسل يبدأ من جديد كل سنة لكل جهة.</p>
             </div>
         </div>
 
@@ -113,6 +155,21 @@
                     @endforeach
                 </div>
                 <div class="text-xs text-slate-500">المحدد: {{ count($staffTargets) }}</div>
+            </div>
+
+            <div class="card space-y-3 p-5">
+                <h2 class="font-semibold">📢 الجهات المخوّلة بالتعميم على كل الجامعة</h2>
+                <p class="text-xs text-slate-500">كل جهة تعمّم على فرعها فقط؛ المحددة هنا تعمّم على الجامعة كلها أو على نوع جهات أو على كل الموظفين.</p>
+                <input type="search" wire:model.live.debounce.300ms="broadcastFilter" class="input" placeholder="ابحث…">
+                <div class="max-h-64 overflow-y-auto rounded-lg border border-slate-200">
+                    @foreach ($this->broadcastOptions as $u)
+                        <label wire:key="bc-{{ $u->id }}" class="flex items-center gap-2 border-b border-slate-50 px-3 py-1.5 text-sm">
+                            <input type="checkbox" wire:model="broadcastUnits" value="{{ $u->id }}" class="rounded border-slate-300">
+                            <span style="padding-right: {{ trim($broadcastFilter) ? 0 : $u->depth * 10 }}px">{{ $u->name }}</span>
+                        </label>
+                    @endforeach
+                </div>
+                <div class="text-xs text-slate-500">المحدد: {{ count($broadcastUnits) }}</div>
             </div>
 
             <button type="submit" class="btn-primary w-full" wire:loading.attr="disabled">حفظ الإعدادات</button>

@@ -34,7 +34,7 @@
             @endif
 
             <dl class="space-y-2 text-sm">
-                <div class="flex justify-between gap-4"><dt class="text-slate-500">الرقم</dt><dd class="font-mono" dir="ltr">{{ $letter->outgoing_no }}</dd></div>
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">الرقم</dt><dd dir="rtl" style="unicode-bidi:isolate">{{ $letter->outgoing_no }}</dd></div>
                 <div class="flex justify-between gap-4"><dt class="text-slate-500">التاريخ</dt><dd>{{ $letter->sent_at?->format('Y/m/d') }}</dd></div>
                 <div class="flex justify-between gap-4"><dt class="text-slate-500">الجهة المصدرة</dt><dd>{{ $letter->senderUnit?->name ?? $letter->originUnit?->name }}</dd></div>
                 @unless ($letter->is_confidential)

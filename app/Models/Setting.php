@@ -61,6 +61,14 @@ class Setting extends Model
         };
     }
 
+    /** رابط الشعار إن كان الملف موجودًا. */
+    public static function logoUrl(): ?string
+    {
+        $p = static::get('logo_path');
+
+        return $p && file_exists(public_path($p)) ? asset($p) : null;
+    }
+
     public static function flush(): void
     {
         Cache::forget(self::CACHE_KEY);

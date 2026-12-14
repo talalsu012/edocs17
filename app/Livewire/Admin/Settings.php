@@ -37,6 +37,20 @@ class Settings extends Component
 
     public bool $show_hijri = true;
 
+    public bool $show_basmala = true;
+
+    public string $number_pattern_out = '';
+
+    public string $number_pattern_in = '';
+
+    public string $letterhead_country_ar = '';
+
+    public string $letterhead_country_en = '';
+
+    public string $letter_greeting = '';
+
+    public string $letter_closing = '';
+
     public int $reminder_days_before = 2;
 
     public int $max_attachment_mb = 10;
@@ -46,6 +60,11 @@ class Settings extends Component
     /** @var array<int> */
     public array $staffTargets = [];
 
+    /** @var array<int> الجهات المخوّلة بالتعميم على كل الجامعة */
+    public array $broadcastUnits = [];
+
+    public string $broadcastFilter = '';
+
     public $logo = null;
 
     public string $unitFilter = '';
@@ -53,6 +72,8 @@ class Settings extends Component
     protected const TEXT_KEYS = [
         'university_name_ar', 'university_name_en', 'system_name', 'number_prefix',
         'letterhead_address', 'letterhead_phone', 'letterhead_email', 'letterhead_website',
+        'number_pattern_out', 'number_pattern_in', 'letterhead_country_ar', 'letterhead_country_en',
+        'letter_greeting', 'letter_closing',
     ];
 
     public function mount(): void
@@ -63,10 +84,12 @@ class Settings extends Component
             $this->{$k} = (string) Setting::get($k, '');
         }
         $this->show_hijri = Setting::get('show_hijri', true);
+        $this->show_basmala = Setting::get('show_basmala', true);
         $this->reminder_days_before = Setting::get('reminder_days_before', 2);
         $this->max_attachment_mb = Setting::get('max_attachment_mb', 10);
         $this->allowed_extensions = implode(', ', Setting::get('allowed_extensions', []));
         $this->staffTargets = StaffAllowedTarget::pluck('unit_id')->all();
+        $this->broadcastUnits = Unit::where('can_broadcast_all', true)->pluck('id')->all();
     }
 
     #[Computed]
@@ -78,11 +101,17 @@ class Settings extends Component
     }
 
     #[Computed]
+    public function broadcastOptions()
+    {
+        return Unit::active()
+            ->when(trim($this->broadcastFilter), fn ($q, $f) => $q->where('name', 'like', "%$f%"))
+            ->orderBy('path')->get(['id', 'name', 'depth']);
+    }
+
+    #[Computed]
     public function logoUrl(): ?string
     {
-        $p = Setting::get('logo_path');
-
-        return $p && file_exists(public_path($p)) ? asset($p) : null;
+        return Setting::logoUrl();
     }
 
     public function save(): void
@@ -94,6 +123,12 @@ class Settings extends Component
             'university_name_en' => 'nullable|string|max:150',
             'system_name' => 'required|string|max:150',
             'number_prefix' => 'required|string|max:10',
+            'number_pattern_out' => ['required', 'string', 'max:60', 'regex:/\{seq4?\}/', 'regex:/\{unit\}/'],
+            'number_pattern_in' => ['required', 'string', 'max:60', 'regex:/\{seq4?\}/', 'regex:/\{unit\}/'],
+            'letterhead_country_ar' => 'nullable|string|max:100',
+            'letterhead_country_en' => 'nullable|string|max:100',
+            'letter_greeting' => 'nullable|string|max:150',
+            'letter_closing' => 'nullable|string|max:150',
             'letterhead_address' => 'nullable|string|max:255',
             'letterhead_phone' => 'nullable|string|max:50',
             'letterhead_email' => 'nullable|email|max:150',
@@ -103,10 +138,13 @@ class Settings extends Component
             'allowed_extensions' => ['required', 'string', 'regex:/^[a-z0-9,\s]+$/i'],
             'staffTargets' => 'array',
             'staffTargets.*' => 'integer|exists:units,id',
+            'broadcastUnits' => 'array',
+            'broadcastUnits.*' => 'integer|exists:units,id',
             'logo' => 'nullable|image|mimes:png,jpg,jpeg,svg,webp|max:2048',
         ], [], [
             'university_name_ar' => 'اسم الجامعة', 'system_name' => 'اسم النظام', 'number_prefix' => 'بادئة الترقيم',
             'letterhead_email' => 'البريد', 'allowed_extensions' => 'أنواع الملفات', 'logo' => 'الشعار',
+            'number_pattern_out' => 'صيغة رقم الصادر', 'number_pattern_in' => 'صيغة رقم الوارد',
         ]);
 
         $values = [];
@@ -114,6 +152,7 @@ class Settings extends Component
             $values[$k] = trim($this->{$k});
         }
         $values['show_hijri'] = $this->show_hijri;
+        $values['show_basmala'] = $this->show_basmala;
         $values['reminder_days_before'] = $this->reminder_days_before;
         $values['max_attachment_mb'] = $this->max_attachment_mb;
         $values['allowed_extensions'] = array_values(array_unique(array_filter(
@@ -139,8 +178,27 @@ class Settings extends Component
             StaffAllowedTarget::firstOrCreate(['unit_id' => $id]);
         }
 
+        // الجهات المخوّلة بالتعميم على كل الجامعة
+        Unit::where('can_broadcast_all', true)->whereNotIn('id', $this->broadcastUnits)->update(['can_broadcast_all' => false]);
+        Unit::whereIn('id', $this->broadcastUnits)->update(['can_broadcast_all' => true]);
+
         unset($this->logoUrl);
         session()->flash('status', 'تم حفظ إعدادات الجامعة.');
+    }
+
+    /** معاينة الرقم بالصيغة الحالية (قبل الحفظ). */
+    public function preview(string $pattern): string
+    {
+        return strtr($pattern, ['{prefix}' => $this->number_prefix, '{unit}' => 'أ ش ع', '{year}' => (string) now()->year,
+            '{month}' => (string) now()->month, '{seq4}' => '0004', '{seq}' => '4']);
+    }
+
+    public function usePattern(string $preset): void
+    {
+        [$this->number_pattern_out, $this->number_pattern_in] = match ($preset) {
+            'month' => ['{unit}/{month}/{year}/{seq}', '{unit}/و/{month}/{year}/{seq}'],
+            default => ['{prefix}/{unit}/{year}/{seq4}', '{prefix}/{unit}/و/{year}/{seq4}'],
+        };
     }
 
     public function removeLogo(): void

@@ -1,18 +1,28 @@
 @php
     use App\Support\Dates;
+    use App\Support\LetterBody;
     use App\Enums\RecipientRole;
-    $to = $letter->recipients->where('role', RecipientRole::To);
-    $cc = $letter->recipients->where('role', RecipientRole::Cc);
-    $name = fn ($r) => $r->unit?->name ?? $r->user?->name;
     $S = fn ($k) => \App\Models\Setting::get($k);
+    $to = $letter->recipients->where('role', RecipientRole::To)->values();
+    $cc = $letter->recipients->where('role', RecipientRole::Cc)->values();
+    $name = fn ($r) => $r->unit?->name ?? $r->user?->name;
+    // «السيد / عميد — كلية الهندسة»؛ رأس الجامعة تكفيه صفته
+    $addressee = function ($r) use ($name) {
+        $u = $r->unit;
+        if (! $u) return $name($r);
+        if (! $u->head_title || str_contains($u->name, $u->head_title)) return $u->name;
+        return $u->parent_id ? $u->head_title.' — '.$u->name : $u->head_title;
+    };
     $logoPath = $S('logo_path');
-    $logo = $logoPath && file_exists(public_path($logoPath)) ? asset($logoPath)
-        : (file_exists(public_path('images/logo.png')) ? asset('images/logo.png') : null);
-    $footer = array_filter([$S('letterhead_address'), $S('letterhead_phone') ? 'هاتف: '.$S('letterhead_phone') : null, $S('letterhead_email'), $S('letterhead_website')]);
+    $logo = $logoPath && file_exists(public_path($logoPath)) ? asset($logoPath) : null;
+    $issuer = $letter->senderUnit ?? $letter->originUnit;
     $signer = $letter->sender_unit_id ? ($letter->approver ?? $letter->sender) : $letter->sender;
     $signerTitle = $letter->sender_unit_id
-        ? trim(($letter->senderUnit->head_title ?? '').' — '.$letter->senderUnit->name, ' —')
-        : ($signer?->displayJobTitle() ? $signer->displayJobTitle().' — '.$letter->originUnit?->name : $letter->originUnit?->name);
+        ? ($letter->senderUnit->head_title ?: $letter->senderUnit->name)
+        : ($signer?->displayJobTitle() ?: 'مقدم الطلب');
+    $footer = array_filter([$S('letterhead_address'), $S('letterhead_phone') ? 'هاتف: '.$S('letterhead_phone') : null, $S('letterhead_email'), $S('letterhead_website')]);
+    $body = (string) $letter->body;
+    $hasGreeting = str_contains($body, 'السلام عليكم');
 @endphp
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -21,11 +31,15 @@
     <title>{{ $letter->outgoing_no }} — {{ $letter->subject }}</title>
     @vite(['resources/css/app.css', 'resources/js/print.js'])
     <style>
-        @page { size: A4; margin: 14mm 16mm; }
+        @page { size: A4; margin: 12mm 16mm; }
         body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .sheet { width: 210mm; min-height: 297mm; padding: 14mm 16mm; margin: 0 auto; background: #fff; position: relative; display: flex; flex-direction: column; }
+        .sheet { width: 210mm; min-height: 297mm; padding: 12mm 16mm; margin: 0 auto; background: #fff; position: relative; display: flex; flex-direction: column; }
         @media print { .no-print { display: none !important; } body { background: #fff !important; } .sheet { width: auto; min-height: auto; padding: 0; margin: 0; box-shadow: none; } }
         .watermark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 120px; font-weight: 800; color: rgba(220, 38, 38, .12); transform: rotate(-25deg); pointer-events: none; }
+        .letter-body p { margin: 0 0 .6em; text-align: justify; }
+        .letter-table { width: 100%; border-collapse: collapse; margin: .5em 0 1em; font-size: 14px; }
+        .letter-table th, .letter-table td { border: 1px solid #334155; padding: 3px 8px; text-align: right; }
+        .letter-table th { background: #f1f5f9; font-weight: 700; }
     </style>
 </head>
 <body class="bg-slate-200 font-sans text-slate-900">
@@ -39,75 +53,96 @@
             <div class="watermark">ملغى</div>
         @endif
 
-        {{-- الترويسة --}}
-        <header class="flex items-start justify-between border-b-2 border-brand-700 pb-3">
-            <div class="w-1/3 text-sm leading-6">
-                <div class="text-lg font-bold">{{ $S('university_name_ar') }}</div>
-                <div>{{ $letter->senderUnit?->name ?? $letter->originUnit?->name }}</div>
-            </div>
-            <div class="w-1/3 text-center">
-                @if ($logo)
-                    <img src="{{ $logo }}" alt="شعار {{ $S('university_name_ar') }}" class="mx-auto h-20">
-                @else
-                    <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full border-2 border-brand-700 text-xs text-brand-700">شعار الجامعة</div>
-                @endif
-            </div>
-            <div class="w-1/3 text-left text-sm leading-6">
-                <div class="text-base font-bold" dir="ltr">{{ $S('university_name_en') }}</div>
-                <div>الرقم: <span class="font-mono" dir="ltr">{{ $letter->outgoing_no }}</span></div>
-                <div>التاريخ: {{ Dates::gregorian($letter->sent_at) }}م</div>
-                @if ($S('show_hijri') && ($h = Dates::hijri($letter->sent_at))) <div>الموافق: {{ $h }}</div> @endif
+        {{-- الترويسة: عربي يمينًا، الشعار وسطًا، إنجليزي يسارًا --}}
+        <header class="pb-2">
+            @if ($S('show_basmala'))
+                <div class="mb-1 text-center text-[13px]">بسم الله الرحمن الرحيم</div>
+            @endif
+            <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+                <div class="text-right leading-7">
+                    @if ($S('letterhead_country_ar')) <div class="text-[17px] font-bold">{{ $S('letterhead_country_ar') }}</div> @endif
+                    <div class="text-[19px] font-bold text-brand-700">{{ $S('university_name_ar') }}</div>
+                    <div class="text-[16px] font-bold">{{ $issuer?->name }}</div>
+                </div>
+                <div class="text-center">
+                    @if ($logo)
+                        <img src="{{ $logo }}" alt="شعار {{ $S('university_name_ar') }}" class="mx-auto h-24">
+                    @else
+                        <div class="mx-auto flex h-24 w-24 items-center justify-center rounded-full border-2 border-brand-700 text-xs text-brand-700">شعار الجامعة</div>
+                    @endif
+                </div>
+                <div class="text-left leading-7" dir="ltr">
+                    @if ($S('letterhead_country_en')) <div class="text-[15px] font-bold">{{ $S('letterhead_country_en') }}</div> @endif
+                    <div class="text-[17px] font-bold text-brand-700">{{ $S('university_name_en') }}</div>
+                    @if ($issuer?->name_en) <div class="text-[14px] font-bold">{{ $issuer->name_en }}</div> @endif
+                </div>
             </div>
         </header>
 
-        {{-- الخطاب --}}
-        <main class="flex-1 pt-6 text-[15px] leading-8">
-            <div class="mb-1 flex gap-2">
+        {{-- التاريخ يمينًا والرقم يسارًا --}}
+        <div class="mt-2 flex items-start justify-between border-t border-slate-400 pt-2 text-[14px]">
+            <div>
+                التاريخ: {{ Dates::gregorian($letter->sent_at) }}م
+                @if ($S('show_hijri') && ($h = Dates::hijri($letter->sent_at))) <span class="text-slate-600">— الموافق {{ $h }}</span> @endif
+            </div>
+            <div>الرقم: <span dir="rtl" style="unicode-bidi:isolate">{{ $letter->outgoing_no }}</span></div>
+        </div>
+
+        <main class="flex-1 pt-5 text-[15px] leading-8">
+            <div class="mb-2 flex gap-2">
                 @if ($letter->is_confidential) <span class="rounded border border-red-600 px-2 text-sm font-bold text-red-700">سري</span> @endif
                 @if ($letter->priority !== \App\Enums\Priority::Normal) <span class="rounded border border-amber-600 px-2 text-sm font-bold text-amber-700">{{ $letter->priority->label() }}</span> @endif
             </div>
 
+            {{-- المخاطب --}}
             @if ($letter->isBroadcast())
-                <div class="mb-4 text-center text-lg font-bold underline underline-offset-8">تعميم</div>
+                <div class="mb-3 text-center text-lg font-bold underline underline-offset-8">تعميم</div>
             @elseif ($to->count() === 1)
-                <div class="font-semibold">السيد/ {{ $to->first()->unit?->head_title ? $to->first()->unit->head_title.' — ' : '' }}{{ $name($to->first()) }}</div>
-                <div class="mb-3 pr-24 font-semibold">المحترم</div>
+                <div class="font-bold">السيد / {{ $addressee($to->first()) }}</div>
+                <div class="mb-3 pr-40 font-bold">المحترم</div>
             @elseif ($to->count() > 1)
-                <div class="font-semibold">السادة/</div>
-                <ul class="mb-3 list-inside list-disc pr-4">
-                    @foreach ($to as $r) <li>{{ $name($r) }}</li> @endforeach
+                <div class="font-bold">السادة /</div>
+                <ul class="list-inside list-disc pr-4 font-bold">
+                    @foreach ($to as $r) <li>{{ $addressee($r) }}</li> @endforeach
                 </ul>
-                <div class="mb-3 pr-24 font-semibold">المحترمون</div>
+                <div class="mb-3 pr-40 font-bold">المحترمون</div>
             @endif
 
-            @unless ($letter->isBroadcast() || str_contains((string) $letter->body, 'السلام عليكم'))
-                <div class="mb-3">السلام عليكم ورحمة الله وبركاته،</div>
+            @unless ($letter->isBroadcast() || $hasGreeting || ! $S('letter_greeting'))
+                <div class="mb-3 text-center">{{ $S('letter_greeting') }}</div>
             @endunless
 
-            <div class="mb-4 text-center font-bold">الموضوع: {{ $letter->subject }}</div>
+            <div class="mb-3 text-center font-bold underline underline-offset-4">الموضوع: {{ $letter->subject }}</div>
 
             @if ($letter->parent)
-                <div class="mb-2 text-sm text-slate-600">إلحاقًا / إشارةً إلى الخطاب رقم <span dir="ltr">{{ $letter->parent->outgoing_no }}</span> بتاريخ {{ Dates::gregorian($letter->parent->sent_at) }}م</div>
+                <p class="mb-2">بالإشارة إلى الخطاب رقم ( <span dir="rtl" style="unicode-bidi:isolate">{{ $letter->parent->outgoing_no }}</span> ) بتاريخ {{ Dates::gregorian($letter->parent->sent_at) }}م،</p>
             @endif
 
-            <div class="whitespace-pre-line text-justify">{{ $letter->body }}</div>
+            <div class="letter-body">{{ LetterBody::render($body) }}</div>
 
-            {{-- التوقيع --}}
-            <div class="mt-10 mr-auto w-64 text-center">
-                <div class="font-bold">{{ $signer?->displayName() }}</div>
-                <div class="text-sm">{{ $signerTitle }}</div>
-                @if ($letter->is_acting) <div class="text-sm font-semibold">(بالإنابة)</div> @endif
-                <div class="mt-10 grid grid-cols-2 gap-4 text-xs text-slate-500">
-                    <div class="border-t border-dashed border-slate-400 pt-1">التوقيع</div>
-                    <div class="border-t border-dashed border-slate-400 pt-1">الختم</div>
+            @if ($S('letter_closing') && ! str_contains($body, 'فائق'))
+                <div class="mt-6 text-center font-bold">{{ $S('letter_closing') }}</div>
+            @endif
+
+            {{-- التوقيع والختم --}}
+            <div class="mt-10 flex items-end justify-between gap-6">
+                <div class="h-24 w-24 shrink-0"></div>
+                <div class="w-72 text-center">
+                    <div class="font-bold">{{ $signer?->displayName() }}</div>
+                    <div class="font-bold">{{ $signerTitle }}</div>
+                    @if ($letter->is_acting) <div class="text-sm font-semibold">(بالإنابة)</div> @endif
+                    <div class="mt-10 grid grid-cols-2 gap-4 text-xs text-slate-500">
+                        <div class="border-t border-dashed border-slate-400 pt-1">التوقيع</div>
+                        <div class="border-t border-dashed border-slate-400 pt-1">الختم</div>
+                    </div>
                 </div>
             </div>
 
             @if ($cc->isNotEmpty())
-                <div class="mt-8 text-sm">
-                    <div class="font-semibold">صورة إلى:</div>
-                    <ul class="list-inside list-disc pr-4">
-                        @foreach ($cc as $r) <li>{{ $name($r) }} — للعلم</li> @endforeach
+                <div class="mt-8 text-[14px]">
+                    <div class="font-bold">صورة إلى:</div>
+                    <ul class="pr-4">
+                        @foreach ($cc as $r) <li>- السيد / {{ $addressee($r) }}.</li> @endforeach
                     </ul>
                 </div>
             @endif

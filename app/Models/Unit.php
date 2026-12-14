@@ -16,7 +16,7 @@ use InvalidArgumentException;
 /**
  * جهة في شجرة الجامعة. path يُدار تلقائيًا (/1/4/17/) ويُعاد حسابه للفرع كله عند نقل الجهة.
  */
-#[Fillable(['name', 'code', 'type', 'mang_group', 'mang_code', 'parent_id', 'head_title', 'can_broadcast_all', 'sort_order', 'is_active'])]
+#[Fillable(['name', 'name_en', 'code', 'type', 'mang_group', 'mang_code', 'parent_id', 'parent_locked', 'head_title', 'can_broadcast_all', 'sort_order', 'is_active'])]
 class Unit extends Model
 {
     protected function casts(): array
@@ -24,6 +24,7 @@ class Unit extends Model
         return [
             'type' => UnitType::class,
             'can_broadcast_all' => 'boolean',
+            'parent_locked' => 'boolean',
             'is_active' => 'boolean',
         ];
     }
@@ -177,6 +178,35 @@ class Unit extends Model
         }
 
         return static::query()->where('mang_group', $group)->where('mang_code', $code)->first();
+    }
+
+    /** تخمين نوع الجهة من اسمها (للجهات المستوردة من mang). */
+    public static function guessType(string $name, UnitType $fallback): UnitType
+    {
+        $n = trim(preg_replace('/^(ال)/u', '', $name));
+
+        return match (true) {
+            str_starts_with($name, 'كلية') || str_starts_with($n, 'كلية') => UnitType::College,
+            str_starts_with($name, 'عمادة') => UnitType::Deanship,
+            str_starts_with($name, 'مركز') => UnitType::Center,
+            str_starts_with($name, 'مكتب') || str_contains($name, 'مدير الجامعة') || str_contains($name, 'وكيل الجامعة') => UnitType::Office,
+            str_starts_with($name, 'إدارة') || str_starts_with($name, 'ادارة') || str_starts_with($name, 'أمانة') || str_starts_with($name, 'امانة') || str_starts_with($name, 'الشؤون') => UnitType::Administration,
+            str_starts_with($name, 'قسم') => UnitType::Department,
+            str_starts_with($name, 'وحدة') || str_starts_with($name, 'شعبة') => UnitType::Section,
+            default => $fallback,
+        };
+    }
+
+    public static function defaultHeadTitle(UnitType $type): string
+    {
+        return match ($type) {
+            UnitType::University => 'مدير الجامعة',
+            UnitType::College, UnitType::Deanship => 'العميد',
+            UnitType::Department => 'رئيس القسم',
+            UnitType::Center => 'مدير المركز',
+            UnitType::Section => 'رئيس الوحدة',
+            default => 'المدير',
+        };
     }
 
     public function scopeActive(Builder $q): void

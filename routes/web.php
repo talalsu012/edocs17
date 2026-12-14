@@ -7,6 +7,7 @@ use App\Livewire\Admin\Assignments;
 use App\Livewire\Admin\Roles;
 use App\Livewire\Admin\Settings;
 use App\Livewire\Admin\Templates;
+use App\Livewire\Admin\Units;
 use App\Livewire\Admin\Users;
 use App\Livewire\Auth\Login;
 use App\Livewire\Compose;
@@ -24,7 +25,8 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    Route::redirect('/', '/mail/inbox');
+    // to_route وليس Route::redirect: المسار المطلق يخرج عن المجلد الفرعي (/edocs)
+    Route::get('/', fn () => to_route('mail.box', 'inbox'));
 
     Route::livewire('/mail/{box}', Mailbox::class)
         ->whereIn('box', array_keys(App\Services\Mailbox::BOXES))
@@ -39,6 +41,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::livewire('/assignments', Assignments::class)->middleware('can:assignments.manage')->name('assignments');
         Route::get('/units/{unit}/handover', [PrintController::class, 'handover'])->middleware('can:assignments.manage')->name('handover');
+        Route::livewire('/units', Units::class)->middleware('can:units.manage')->name('units');
         Route::livewire('/settings', Settings::class)->middleware('can:settings.manage')->name('settings');
         Route::livewire('/roles', Roles::class)->middleware('can:roles.manage')->name('roles');
         Route::livewire('/users', Users::class)->middleware('can:users.manage')->name('users');

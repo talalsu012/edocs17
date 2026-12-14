@@ -11,9 +11,16 @@ use IntlDateFormatter;
 class Dates
 {
     /** مثال: 7 نوفمبر 2026 */
+    public const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
     public static function gregorian(?CarbonInterface $date): string
     {
-        return $date ? self::format($date, 'ar', 'd MMMM y') ?? $date->format('Y/m/d') : '';
+        if (! $date) {
+            return '';
+        }
+
+        // بدون امتداد intl: أسماء الشهور مكتوبة هنا (14 أكتوبر 2026)
+        return self::format($date, 'ar', 'd MMMM y') ?? $date->day.' '.self::MONTHS[$date->month - 1].' '.$date->year;
     }
 
     /** مثال: 26 جمادى الأولى 1448هـ (أم القرى) */

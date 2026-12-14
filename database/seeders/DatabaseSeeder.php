@@ -20,11 +20,12 @@ class DatabaseSeeder extends Seeder
 
         $units = new UnitSeeder;
         $units->withSampleColleges = ! $fromMang;
+        $units->rootOnly = $fromMang;
         $units->setContainer($this->container)->setCommand($this->command)->__invoke();
 
         if ($fromMang) {
             $stats = app(MangDirectory::class)->importUnits();
-            $this->command?->info("الكليات والأقسام من mang: {$stats['created']} جهة");
+            $this->command?->info("الهيكل الرسمي من mang: {$stats['created']} جهة. رتّب التبعية وحدد الجهات المخوّلة بالتعميم من شاشتي «الجهات» و«الإعدادات».");
         }
 
         $this->call([

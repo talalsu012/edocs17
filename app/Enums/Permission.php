@@ -12,6 +12,7 @@ enum Permission: string
     case RolesManage = 'roles.manage';
     case UsersManage = 'users.manage';
     case AssignmentsManage = 'assignments.manage';
+    case UnitsManage = 'units.manage';
     case TemplatesManage = 'templates.manage';
     case ReportsView = 'reports.view';
     case TrainingManage = 'training.manage';
@@ -23,6 +24,7 @@ enum Permission: string
             self::RolesManage => 'إدارة الأدوار والصلاحيات',
             self::UsersManage => 'إدارة المستخدمين (تفعيل، أدوار، كلمات المرور)',
             self::AssignmentsManage => 'إدارة التكليفات والتنقلات',
+            self::UnitsManage => 'إدارة شجرة الجهات (الهيكل)',
             self::TemplatesManage => 'إدارة نماذج الخطابات',
             self::ReportsView => 'عرض التقارير والمؤشرات الإحصائية',
             self::TrainingManage => 'إدارة بيانات التدريب',
@@ -34,7 +36,7 @@ enum Permission: string
         return match ($this) {
             self::SettingsManage, self::TrainingManage => 'النظام',
             self::RolesManage, self::UsersManage => 'المستخدمون',
-            self::AssignmentsManage => 'الهيكل',
+            self::AssignmentsManage, self::UnitsManage => 'الهيكل',
             self::TemplatesManage => 'النماذج',
             self::ReportsView => 'التقارير',
         };

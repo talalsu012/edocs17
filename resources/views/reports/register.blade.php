@@ -55,9 +55,9 @@
                 @if ($dir === 'in')
                     <tr>
                         <td class="border border-slate-300 p-1.5 text-center">{{ $i + 1 }}</td>
-                        <td class="border border-slate-300 p-1.5 font-mono" dir="ltr">{{ $e->incoming_no ?? '—' }}</td>
+                        <td class="border border-slate-300 p-1.5 " dir="rtl" style="unicode-bidi:isolate">{{ $e->incoming_no ?? '—' }}</td>
                         <td class="border border-slate-300 p-1.5">{{ $e->received_at?->format('Y/m/d') ?? 'لم يُستلم' }}</td>
-                        <td class="border border-slate-300 p-1.5 font-mono" dir="ltr">{{ $e->letter->outgoing_no }}</td>
+                        <td class="border border-slate-300 p-1.5 " dir="rtl" style="unicode-bidi:isolate">{{ $e->letter->outgoing_no }}</td>
                         <td class="border border-slate-300 p-1.5">{{ $e->letter->sent_at->format('Y/m/d') }}</td>
                         <td class="border border-slate-300 p-1.5">{{ $e->letter->senderUnit?->name ?? $e->letter->sender?->name.' — '.$e->letter->originUnit?->name }}</td>
                         <td class="border border-slate-300 p-1.5">{{ $e->letter->subject }}</td>
@@ -67,7 +67,7 @@
                 @else
                     <tr>
                         <td class="border border-slate-300 p-1.5 text-center">{{ $i + 1 }}</td>
-                        <td class="border border-slate-300 p-1.5 font-mono" dir="ltr">{{ $e->outgoing_no }}</td>
+                        <td class="border border-slate-300 p-1.5 " dir="rtl" style="unicode-bidi:isolate">{{ $e->outgoing_no }}</td>
                         <td class="border border-slate-300 p-1.5">{{ $e->sent_at->format('Y/m/d') }}</td>
                         <td class="border border-slate-300 p-1.5">{{ $e->isBroadcast() ? 'تعميم' : $e->recipients->map(fn ($r) => ($r->role === \App\Enums\RecipientRole::Cc ? 'نسخة: ' : '').$r->unit?->name)->filter()->join('، ') }}</td>
                         <td class="border border-slate-300 p-1.5">{{ $e->subject }}</td>

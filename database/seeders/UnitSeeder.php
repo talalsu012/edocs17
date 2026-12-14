@@ -21,8 +21,23 @@ class UnitSeeder extends Seeder
      */
     public bool $withSampleColleges = true;
 
+    /** وضع mang: الجذر فقط، وكل الهيكل الرسمي يُستورد من نظام الموارد البشرية. */
+    public bool $rootOnly = false;
+
+    /** الجهات المخوّلة بالتعميم على كل الجامعة (قرار الجامعة) — تُعدَّل من صفحة الإعدادات. */
+    public const BROADCAST_ALL = ['م ج', 'و ج', 'م ب ش', 'أ ش ع'];
+
     public function run(): void
     {
+        if ($this->rootOnly) {
+            Unit::create([
+                'name' => 'جامعة كسلا — مكتب مدير الجامعة', 'name_en' => 'Kassala University — Office of the Vice-Chancellor',
+                'code' => 'م ج', 'type' => UnitType::University, 'head_title' => 'مدير الجامعة', 'can_broadcast_all' => true,
+            ]);
+
+            return;
+        }
+
         $tree = [
             ['جامعة كسلا — مكتب مدير الجامعة', 'م ج', UnitType::University, 'مدير الجامعة', ['can_broadcast_all' => true], [
 
@@ -62,6 +77,8 @@ class UnitSeeder extends Seeder
         foreach ($tree as $i => $node) {
             $this->createNode($node, null, $i);
         }
+
+        Unit::whereIn('code', self::BROADCAST_ALL)->update(['can_broadcast_all' => true]);
 
         // الجهات التي يحق للموظف العادي مراسلتها مباشرة
         foreach (['م ب ش', 'ش م', 'ع ش ط', 'ت م'] as $code) {

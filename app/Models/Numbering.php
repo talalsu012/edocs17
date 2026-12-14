@@ -56,16 +56,24 @@ class Numbering extends Model
         });
     }
 
-    /** مثال: جك/م ب ش/2026/0153 — والوارد: جك/م ب ش/و/2026/0042 */
-    public static function format(Unit $unit, int $year, int $seq, NumberDirection $direction = NumberDirection::Outgoing): string
+    /**
+     * صيغة الرقم من الإعدادات. الرموز: {prefix} {unit} {year} {month} {seq} {seq4}
+     * الافتراضي: جك/م ب ش/2026/0153 — والوارد: جك/م ب ش/و/2026/0042
+     * صيغة الشهر (كالنموذج المرفق): {unit}/{month}/{year}/{seq} ← أ ش ع/10/2026/4
+     */
+    public static function format(Unit $unit, int $year, int $seq, NumberDirection $direction = NumberDirection::Outgoing, ?int $month = null): string
     {
-        $parts = [Setting::get('number_prefix', 'جك'), $unit->code];
-        if ($direction === NumberDirection::Incoming) {
-            $parts[] = 'و';
-        }
-        $parts[] = $year;
-        $parts[] = str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+        $pattern = $direction === NumberDirection::Incoming
+            ? Setting::get('number_pattern_in', '{prefix}/{unit}/و/{year}/{seq4}')
+            : Setting::get('number_pattern_out', '{prefix}/{unit}/{year}/{seq4}');
 
-        return implode('/', $parts);
+        return strtr($pattern, [
+            '{prefix}' => Setting::get('number_prefix', 'جك'),
+            '{unit}' => $unit->code,
+            '{year}' => (string) $year,
+            '{month}' => (string) ($month ?? now()->month),
+            '{seq4}' => str_pad((string) $seq, 4, '0', STR_PAD_LEFT),
+            '{seq}' => (string) $seq,
+        ]);
     }
 }

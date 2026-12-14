@@ -39,7 +39,7 @@
                 </div>
                 <div class="flex shrink-0 items-center gap-3 text-xs text-slate-500">
                     @if ($myRow && $box !== 'drafts') @include('partials.recipient-status', ['status' => $myRow->status]) @endif
-                    <span class="font-mono" dir="ltr">{{ $letter->outgoing_no ?? 'مسودة' }}</span>
+                    <span dir="rtl" style="unicode-bidi:isolate">{{ $letter->outgoing_no ?? 'مسودة' }}</span>
                     <span>{{ ($letter->sent_at ?? $letter->updated_at)->format('Y/m/d') }}</span>
                 </div>
             </a>
