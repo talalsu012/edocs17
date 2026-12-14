@@ -4,7 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Models\Role;
 use App\Models\User;
-use Illuminate\Support\Facades\Hash;
+use App\Services\MangDirectory;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -71,6 +71,27 @@ class Users extends Component
         $this->resetErrorBag();
     }
 
+    /** تحديث بيانات الحساب المحدد من الموارد البشرية (mang). */
+    public function syncFromMang(MangDirectory $mang): void
+    {
+        $this->authorize('users.manage');
+        $user = User::findOrFail($this->userId);
+
+        try {
+            $found = $mang->syncUser($user);
+        } catch (\Throwable $e) {
+            report($e);
+            $this->addError('sync', 'تعذّر الاتصال بقاعدة الموارد البشرية.');
+
+            return;
+        }
+
+        unset($this->selected);
+        $found
+            ? session()->flash('synced', 'تم التحديث. البريد الحالي: '.$user->email)
+            : $this->addError('sync', 'لا يوجد موظف بهذا الرقم في الموارد البشرية.');
+    }
+
     public function save(): void
     {
         $this->authorize('users.manage');
@@ -93,10 +114,11 @@ class Users extends Component
         if ($me->is_admin) { // منح «مدير النظام» حصريًا لمدير نظام
             $user->is_admin = $this->isAdmin;
         }
-        if ($this->newPassword !== '') {
-            $user->password = Hash::make($this->newPassword);
-        }
         $user->save();
+        if ($this->newPassword !== '') {
+            // كلمة يعيّنها المدير مبدئية: يُلزم صاحب الحساب بتغييرها عند الدخول
+            $user->changePassword($this->newPassword, mustChange: ! $user->is($me), keepSession: $user->is($me) ? session()->getId() : null);
+        }
 
         $user->roles()->syncWithPivotValues($this->roleIds, ['granted_by' => $me->id]);
         $user->forgetPermissions();

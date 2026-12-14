@@ -3,12 +3,15 @@
 namespace App\Models\Mang;
 
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * mang.employees — المفتاح الوظيفي employee_id هو الرقم الوظيفي (users.employee_no في edocs).
  */
 class Employee extends ReadOnlyMangModel
 {
+    use SoftDeletes; // لتجاهل الموظفين المحذوفين في الموارد البشرية
+
     protected $table = 'employees';
 
     protected $primaryKey = 'employee_id';
@@ -39,6 +42,19 @@ class Employee extends ReadOnlyMangModel
         return trim($this->full_name ?: implode(' ', array_filter([
             $this->first_name, $this->second_name, $this->third_name, $this->fourth_name,
         ])));
+    }
+
+    /** بريد العمل، وإلا البريد الشخصي؛ يُتجاهل غير الصالح. */
+    public function email(): ?string
+    {
+        foreach ([$this->contact?->work_email, $this->contact?->personal_email] as $email) {
+            $email = mb_strtolower(trim((string) $email));
+            if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                return $email;
+            }
+        }
+
+        return null;
     }
 
     public function jobTitle(): ?string

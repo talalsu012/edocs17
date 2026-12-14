@@ -57,6 +57,9 @@
                         <h2 class="text-lg font-semibold">{{ $u->name }}</h2>
                         <div class="text-sm text-slate-500">{{ $u->job_title }} · {{ $u->homeUnit?->name }}</div>
                         <div class="text-xs text-slate-400" dir="ltr">{{ $u->employee_no }} · {{ $u->email }}</div>
+                        <button type="button" wire:click="syncFromMang" wire:loading.attr="disabled" class="mt-2 text-xs text-brand-700 underline">🔄 تحديث الاسم والبريد والجهة من الموارد البشرية</button>
+                        @error('sync') <p class="error">{{ $message }}</p> @enderror
+                        @if (session('synced')) <p class="mt-1 text-xs text-emerald-700">{{ session('synced') }}</p> @endif
                     </div>
 
                     <label class="flex items-center gap-2 text-sm">
@@ -83,6 +86,7 @@
                     <div>
                         <label class="label">كلمة مرور جديدة (اختياري)</label>
                         <input type="text" wire:model="newPassword" class="input" dir="ltr" autocomplete="off" placeholder="8 أحرف على الأقل">
+                        <p class="mt-1 text-xs text-slate-500">سيُطلب من المستخدم تغييرها عند أول دخول.</p>
                         @error('newPassword') <p class="error">{{ $message }}</p> @enderror
                     </div>
 

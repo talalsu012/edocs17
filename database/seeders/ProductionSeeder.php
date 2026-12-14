@@ -41,6 +41,7 @@ class ProductionSeeder extends Seeder
             'employee_no' => 'IT-001',
             'email' => 'admin@edocs.local',
             'password' => $password,
+            'must_change_password' => true,
             'home_unit_id' => Unit::roots()->orderBy('id')->value('id'),
             'job_title' => 'مدير النظام',
             'is_admin' => true,

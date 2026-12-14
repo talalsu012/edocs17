@@ -3,12 +3,14 @@
 use App\Http\Controllers\PrintController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SessionController;
+use App\Http\Middleware\EnsurePasswordChanged;
 use App\Livewire\Admin\Assignments;
 use App\Livewire\Admin\Roles;
 use App\Livewire\Admin\Settings;
 use App\Livewire\Admin\Templates;
 use App\Livewire\Admin\Units;
 use App\Livewire\Admin\Users;
+use App\Livewire\Auth\ChangePassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Compose;
 use App\Livewire\Dashboard;
@@ -24,7 +26,13 @@ Route::middleware('guest')->group(function () {
     Route::livewire('/login', Login::class)->name('login');
 });
 
+// متاحة قبل تغيير كلمة المرور المبدئية
 Route::middleware('auth')->group(function () {
+    Route::livewire('/password', ChangePassword::class)->name('password.change');
+    Route::post('/logout', [SessionController::class, 'logout'])->name('logout');
+});
+
+Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     // to_route وليس Route::redirect: المسار المطلق يخرج عن المجلد الفرعي (/edocs)
     Route::get('/', fn () => to_route('mail.box', 'inbox'));
 
@@ -54,5 +62,4 @@ Route::middleware('auth')->group(function () {
     Route::get('/attachments/{attachment}', [SessionController::class, 'attachment'])->name('attachments.download');
     Route::get('/attachments/{attachment}/view', [SessionController::class, 'viewAttachment'])->name('attachments.view');
     Route::post('/active-unit', [SessionController::class, 'switchUnit'])->name('active-unit');
-    Route::post('/logout', [SessionController::class, 'logout'])->name('logout');
 });

@@ -128,7 +128,8 @@ class MangDirectory
     }
 
     /**
-     * تحديث بيانات المستخدم من mang (الاسم، المسمى، جهة العمل). يُستدعى عند الدخول.
+     * تحديث بيانات المستخدم من mang (الاسم، البريد، المسمى، جهة العمل). يُستدعى عند الدخول
+     * ومن شاشة المستخدمين والأمر mang:sync-users. البريد المستخدم في حساب آخر لا يُنقل.
      * يعيد false إن لم يوجد الموظف في mang.
      */
     public function syncUser(User $user): bool
@@ -139,8 +140,13 @@ class MangDirectory
         }
 
         $home = $this->resolveHomeUnit($employee);
+        $email = $employee->email();
+        if ($email && User::where('email', $email)->whereKeyNot($user->id)->exists()) {
+            $email = null;
+        }
 
         $user->forceFill([
+            'email' => $email ?? $user->email,
             'name' => $employee->displayName() ?: $user->name,
             'job_title' => $employee->jobTitle() ?? $user->job_title,
             'home_unit_id' => $home?->id ?? $user->home_unit_id,
@@ -180,7 +186,7 @@ class MangDirectory
                         continue;
                     }
 
-                    $email = $e->contact?->work_email;
+                    $email = $e->email();
                     if (! $email || User::where('email', $email)->exists()) {
                         $email = Str::slug((string) $e->employee_id, '').'@edocs.local';
                     }
@@ -190,6 +196,7 @@ class MangDirectory
                         'employee_no' => (string) $e->employee_id,
                         'email' => $email,
                         'password' => $defaultPassword,
+                        'must_change_password' => true,
                         'job_title' => $e->jobTitle(),
                         'home_unit_id' => $this->resolveHomeUnit($e)?->id,
                     ]);

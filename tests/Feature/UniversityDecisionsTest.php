@@ -69,6 +69,7 @@ class UniversityDecisionsTest extends TestCase
             $t->string('name_en')->nullable();
             $t->integer('sort_order')->default(0);
             $t->boolean('is_active')->default(true);
+            $t->softDeletes();
         });
         DB::connection('mang')->table('employee_settings')->insert([
             ['code' => 'A1', 'group' => 'faculty', 'parent_code' => null, 'name_ar' => 'إدارة الشؤون المالية والإدارية', 'name_en' => 'Finance & Administration', 'is_active' => 1],

@@ -13,6 +13,6 @@ class Job extends ReadOnlyMangModel
 
     public function jobTitle(): BelongsTo
     {
-        return $this->belongsTo(Setting::class, 'job_title_code', 'code')->group('job_title');
+        return $this->belongsTo(Setting::class, 'job_title_code', 'code')->group('job_title')->withTrashed();
     }
 }

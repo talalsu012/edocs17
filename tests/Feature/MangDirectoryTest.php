@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Admin\Users;
 use App\Models\Mang\Employee;
 use App\Models\Unit;
 use App\Models\User;
@@ -11,6 +12,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
@@ -44,6 +46,7 @@ class MangDirectoryTest extends TestCase
             $t->string('name_ar');
             $t->integer('sort_order')->default(0);
             $t->boolean('is_active')->default(true);
+            $t->softDeletes();
         });
         $s->create('employees', function (Blueprint $t) {
             $t->id();
@@ -53,6 +56,7 @@ class MangDirectoryTest extends TestCase
             $t->string('third_name');
             $t->string('fourth_name');
             $t->string('full_name')->nullable();
+            $t->softDeletes();
         });
         $s->create('employee_organizations', function (Blueprint $t) {
             $t->id();
@@ -72,6 +76,7 @@ class MangDirectoryTest extends TestCase
             $t->id();
             $t->string('employee_id');
             $t->string('work_email')->nullable();
+            $t->string('personal_email')->nullable();
             $t->string('primary_phone')->nullable();
             $t->string('personal_mobile')->nullable();
         });
@@ -100,6 +105,50 @@ class MangDirectoryTest extends TestCase
         $db->table('employee_contacts')->insert([
             ['employee_id' => 'E100', 'work_email' => 'ahmed@kassala.test', 'primary_phone' => '0912000000', 'personal_mobile' => null],
         ]);
+    }
+
+    public function test_sync_updates_email_from_hr(): void
+    {
+        $dir = app(MangDirectory::class);
+        $dir->importUnits();
+        $dir->importUsers('secret-pass');
+        $contacts = fn () => DB::connection('mang')->table('employee_contacts');
+        $email = fn (string $no) => User::where('employee_no', $no)->value('email');
+
+        // البريد الشخصي عند غياب بريد العمل
+        $contacts()->insert(['employee_id' => 'E200', 'personal_email' => 'Fatima@Home.test']);
+        $this->artisan('mang:sync-users', ['employee_no' => 'E200'])->assertSuccessful();
+        $this->assertSame('fatima@home.test', $email('E200'));
+
+        // بريد العمل له الأولوية، ويُحدَّث من شاشة المستخدمين
+        $contacts()->where('employee_id', 'E200')->update(['work_email' => 'fatima@kassala.test']);
+        $admin = User::where('email', 'admin@edocs.test')->firstOrFail();
+        Livewire::actingAs($admin)->test(Users::class)
+            ->call('select', User::where('employee_no', 'E200')->value('id'))
+            ->call('syncFromMang')->assertHasNoErrors()->assertSee('fatima@kassala.test');
+
+        // بريد مستخدم في حساب آخر: يبقى الحالي؛ وبريد عمل غير صالح: يُستخدم الشخصي
+        $contacts()->where('employee_id', 'E200')->update(['work_email' => 'ahmed@kassala.test']);
+        $this->assertTrue($dir->syncUser(User::where('employee_no', 'E200')->first()));
+        $this->assertSame('fatima@kassala.test', $email('E200'));
+        $contacts()->where('employee_id', 'E200')->update(['work_email' => 'not-an-email']);
+        $this->artisan('mang:sync-users')->assertSuccessful();
+        $this->assertSame('fatima@home.test', $email('E200'));
+    }
+
+    public function test_ignores_records_deleted_in_hr(): void
+    {
+        $db = DB::connection('mang');
+        $db->table('employee_settings')->insert(['code' => '30', 'group' => 'faculty', 'name_ar' => 'كلية محذوفة', 'is_active' => 1, 'deleted_at' => now()]);
+        $db->table('employees')->insert(['employee_id' => 'E300', 'first_name' => 'محذوف', 'second_name' => '-', 'third_name' => '-', 'fourth_name' => '-', 'deleted_at' => now()]);
+        $db->table('employee_jobs')->insert(['employee_id' => 'E300', 'job_title_code' => '5', 'is_active' => 1]);
+
+        app(MangDirectory::class)->importUnits();
+        app(MangDirectory::class)->importUsers('secret-pass');
+
+        $this->assertDatabaseMissing('units', ['mang_code' => '30']);
+        $this->assertDatabaseMissing('users', ['employee_no' => 'E300']);
+        $this->assertDatabaseHas('users', ['employee_no' => 'E100']);
     }
 
     public function test_imports_faculties_and_departments_into_the_tree(): void

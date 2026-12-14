@@ -16,8 +16,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
-#[Fillable(['name', 'employee_no', 'email', 'phone', 'job_title', 'home_unit_id', 'password', 'is_admin', 'is_active'])]
+#[Fillable(['name', 'employee_no', 'email', 'phone', 'job_title', 'home_unit_id', 'password', 'must_change_password', 'is_admin', 'is_active'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -40,9 +42,29 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'must_change_password' => 'boolean',
             'is_admin' => 'boolean',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * تغيير كلمة المرور وإنهاء الجلسات الأخرى للحساب (و«تذكرني» على الأجهزة الأخرى).
+     */
+    public function changePassword(string $password, bool $mustChange, ?string $keepSession = null): void
+    {
+        $this->forceFill([
+            'password' => $password,
+            'must_change_password' => $mustChange,
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        if (config('session.driver') === 'database') {
+            DB::connection(config('session.connection'))->table(config('session.table', 'sessions'))
+                ->where('user_id', $this->id)
+                ->when($keepSession, fn ($q) => $q->where('id', '!=', $keepSession))
+                ->delete();
+        }
     }
 
     /* ---------- العلاقات ---------- */

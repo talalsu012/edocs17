@@ -5,6 +5,7 @@ namespace App\Models\Mang;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * mang.employee_settings — جدول الترميزات العام (كليات، أقسام، مسميات وظيفية...).
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Setting extends ReadOnlyMangModel
 {
+    use SoftDeletes; // لتجاهل المحذوف في الموارد البشرية (قد يبقى is_active = 1)
+
     protected $table = 'employee_settings';
 
     protected $casts = ['is_active' => 'boolean'];

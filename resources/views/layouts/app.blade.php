@@ -105,6 +105,7 @@
                 </div>
             @endcan
 
+            <a href="{{ route('password.change') }}" class="block text-xs text-brand-100/80 hover:text-white">🔑 تغيير كلمة المرور</a>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button class="text-xs text-brand-100/80 hover:text-white">تسجيل الخروج ←</button>
@@ -123,6 +124,7 @@
             @foreach (\App\Services\Mailbox::BOXES as $key => $label)
                 <a href="{{ route('mail.box', $key) }}" wire:navigate class="shrink-0 rounded-full border px-3 py-1">{{ $label }}</a>
             @endforeach
+            <a href="{{ route('password.change') }}" class="shrink-0 rounded-full border px-3 py-1">🔑 كلمة المرور</a>
         </div>
 
         <div class="mx-auto max-w-6xl p-4 md:p-8">
